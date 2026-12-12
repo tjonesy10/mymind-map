@@ -94,9 +94,9 @@ export function errorResponse(err: unknown) {
   console.error("AI route failed:", text);
   let message = "The AI request failed. Try again in a moment.";
   let status = 502;
-  if (/customer_verification_required|payment method|verification/i.test(text)) {
+  if (/customer_verification_required|payment method|credit card|verification/i.test(text)) {
     message =
-      "AI Gateway needs a payment method on the Vercel account before its free credits unlock.";
+      "AI Gateway needs a credit card on the Vercel account before its free credits unlock.";
     status = 402;
   } else if (/insufficient_funds|quota_for_entity_exceeded|budget/i.test(text)) {
     message = "The AI spending limit for today is used up.";
