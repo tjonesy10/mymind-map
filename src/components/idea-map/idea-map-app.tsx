@@ -424,12 +424,13 @@ export function IdeaMapApp({
   return (
     <div className="bg-background text-foreground flex h-dvh flex-col overflow-hidden">
       <header className="flex items-center gap-2 border-b px-3 py-2">
-        <div className="flex items-center gap-2 pr-2">
+        <div className="flex shrink-0 items-center gap-2 pr-2">
           <Sparkles className="size-5" aria-hidden />
-          <h1 className="text-base font-semibold">Idea map</h1>
+          <h1 className="hidden text-base font-semibold sm:block">Idea map</h1>
           {readOnly && <Badge variant="secondary">Shared map</Badge>}
         </div>
-        <div className="ml-auto flex items-center gap-1">
+        {/* On a phone the buttons scroll sideways instead of being cut off. */}
+        <div className="ml-auto flex min-w-0 items-center gap-1 overflow-x-auto">
           {!readOnly && (
             <IconButton
               label="Shuffle: pick a surprising pair"
