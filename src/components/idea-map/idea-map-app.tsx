@@ -783,8 +783,13 @@ export function IdeaMapApp({
         onOpenChange={(o) => setDialog(o ? "list" : null)}
         map={map}
         onPick={(id) => {
-          setSelected([id]);
           setDialog(null);
+          if (pickSecond) {
+            // Picking from the list finishes "Collide with..." too.
+            onNodeClick(id, false);
+            return;
+          }
+          setSelected([id]);
           setTimeout(() => graphApi.current?.centerOn([id]), 50);
         }}
       />
