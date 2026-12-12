@@ -86,9 +86,10 @@ These environment variables are optional.
 
 ## Staying private
 
-`vercel.ts` skips production builds, so only preview deployments exist, and
-those require a Vercel sign-in. Removing the `ignoreCommand` line makes the
-next push to `main` build a public production site.
+The Vercel project uses Vercel Authentication on every deployment, production
+included. Only people signed in to Vercel with access to the team can open it.
+Making the app public means changing Deployment Protection in the project
+settings, or adding a custom domain.
 
 ## mymind terms
 
