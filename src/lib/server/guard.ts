@@ -68,7 +68,9 @@ export async function guard(req: Request) {
     throw new GuardError("AI features are switched off right now.", 503);
   }
 
-  const verdict = await checkBotId();
+  // BOT_CHECK=off skips BotID. Use it only where Vercel Authentication
+  // already keeps the deployment private, such as previews.
+  const verdict = process.env.BOT_CHECK === "off" ? { isBot: false } : await checkBotId();
   if (verdict.isBot) {
     throw new GuardError("This request looked automated, so it was blocked.", 403);
   }

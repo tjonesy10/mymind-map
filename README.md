@@ -83,6 +83,7 @@ These environment variables are optional.
 | `JEV_MODEL` | `typesafe-ai/jev` | The decision model |
 | `AI_FEATURES` | on | Set to `off` to switch off every AI route |
 | `AI_REQUESTS_PER_MINUTE` | `30` | AI requests allowed per visitor per minute |
+| `BOT_CHECK` | on | Set to `off` to skip BotID. Use only on deployments that Vercel Authentication keeps private, such as previews. |
 
 ## Staying private
 
