@@ -641,7 +641,7 @@ export function IdeaMapApp({
                   >
                     <button
                       className="hover:text-foreground text-muted-foreground truncate text-left"
-                      onClick={() => setSelected([other.id])}
+                      onClick={() => onNodeClick(other.id, false)}
                     >
                       {other.text}
                     </button>
@@ -784,12 +784,12 @@ export function IdeaMapApp({
         map={map}
         onPick={(id) => {
           setDialog(null);
-          if (pickSecond) {
-            // Picking from the list finishes "Collide with..." too.
+          // Go through the same path as a tap on the map, so a list pick
+          // keeps a draft and finishes "Collide with..." too.
+          if (pickSecond || !(selected.length === 1 && selected[0] === id)) {
             onNodeClick(id, false);
-            return;
           }
-          setSelected([id]);
+          if (pickSecond) return;
           setTimeout(() => graphApi.current?.centerOn([id]), 50);
         }}
       />
