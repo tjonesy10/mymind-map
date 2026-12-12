@@ -16,6 +16,7 @@ import {
   Loader2,
   Maximize,
   Plus,
+  Search,
   Share2,
   Shuffle,
   Sparkles,
@@ -52,7 +53,7 @@ import {
   removeIds,
   saveLocal,
 } from "./model";
-import { ImportDialog, ListDialog, ShareDialog } from "./dialogs";
+import { ImportDialog, ListDialog, SearchDialog, ShareDialog } from "./dialogs";
 import { hasWebGL, ViewBoundary } from "./view-boundary";
 
 const GraphView = dynamic(() => import("./graph-view"), {
@@ -147,7 +148,9 @@ export function IdeaMapApp({
   const [text, setText] = useState("");
   const [steer, setSteer] = useState("");
   const [pickSecond, setPickSecond] = useState(false);
-  const [dialog, setDialog] = useState<null | "list" | "import" | "share">(
+  const [dialog, setDialog] = useState<
+    null | "list" | "import" | "share" | "search"
+  >(
     null,
   );
   const [shareUrl, setShareUrl] = useState<string | null>(null);
@@ -444,8 +447,11 @@ export function IdeaMapApp({
               )}
             </IconButton>
           )}
+          <IconButton label="Find an idea" onClick={() => setDialog("search")}>
+            <Search />
+          </IconButton>
           <IconButton
-            label="Focus mode: show the selected idea and its neighbors"
+            label="Focus mode: show the selected idea and its closest links"
             onClick={() => setFocus((f) => !f)}
             pressed={focus}
           >
@@ -609,7 +615,7 @@ export function IdeaMapApp({
         {sel.length > 0 && (
           <section
             aria-label="Selected ideas"
-            className="bg-card/95 absolute top-3 right-3 w-72 space-y-3 rounded-lg border p-3 shadow-sm backdrop-blur"
+            className="bg-card/95 absolute top-3 right-3 left-3 z-20 max-h-[45%] space-y-3 overflow-y-auto rounded-lg border p-3 shadow-sm backdrop-blur sm:left-auto sm:max-h-none sm:w-72"
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 space-y-1">
@@ -622,15 +628,26 @@ export function IdeaMapApp({
                   <p className="text-muted-foreground text-xs">{sel[0].why}</p>
                 )}
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Clear selection"
-                className="size-7"
-                onClick={() => setSelected([])}
-              >
-                <X />
-              </Button>
+              <div className="flex shrink-0 items-center gap-1">
+                <Button
+                  variant={focus ? "secondary" : "ghost"}
+                  size="sm"
+                  aria-pressed={focus}
+                  className="h-7 px-2"
+                  onClick={() => setFocus((f) => !f)}
+                >
+                  <Crosshair /> {focus ? "Show all" : "Focus"}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Clear selection"
+                  className="size-7"
+                  onClick={() => setSelected([])}
+                >
+                  <X />
+                </Button>
+              </div>
             </div>
 
             {sel.length === 1 && selLinks.length > 0 && (
@@ -792,6 +809,20 @@ export function IdeaMapApp({
           }
           if (pickSecond) return;
           setTimeout(() => graphApi.current?.centerOn([id]), 50);
+        }}
+      />
+      <SearchDialog
+        open={dialog === "search"}
+        onOpenChange={(o) => setDialog(o ? "search" : null)}
+        map={map}
+        onPick={(id) => {
+          setDialog(null);
+          if (pickSecond || !(selected.length === 1 && selected[0] === id)) {
+            onNodeClick(id, false);
+          }
+          if (pickSecond) return;
+          // Focus mode frames the idea and its closest links.
+          setFocus(true);
         }}
       />
       {!readOnly && (

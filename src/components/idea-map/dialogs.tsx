@@ -251,3 +251,87 @@ export function ImportDialog({
     </Dialog>
   );
 }
+
+export function SearchDialog({
+  open,
+  onOpenChange,
+  map,
+  onPick,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  map: IdeaMapData;
+  onPick: (id: string) => void;
+}) {
+  const [q, setQ] = useState("");
+  const term = q.trim().toLowerCase();
+  const results = term
+    ? map.ideas
+        .filter((i) => i.text.toLowerCase().includes(term))
+        .sort((a, b) => {
+          const sa = a.text.toLowerCase().startsWith(term) ? 0 : 1;
+          const sb = b.text.toLowerCase().startsWith(term) ? 0 : 1;
+          return sa - sb || a.text.length - b.text.length;
+        })
+        .slice(0, 30)
+    : [];
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) setQ("");
+        onOpenChange(o);
+      }}
+    >
+      <DialogContent className="top-4 translate-y-0 sm:top-[20%]">
+        <DialogHeader>
+          <DialogTitle>Find an idea</DialogTitle>
+          <DialogDescription>Pick one to focus on it and its closest links.</DialogDescription>
+        </DialogHeader>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (results[0]) {
+              setQ("");
+              onPick(results[0].id);
+            }
+          }}
+        >
+          <Label htmlFor="idea-search" className="sr-only">
+            Search ideas
+          </Label>
+          <Input
+            id="idea-search"
+            type="search"
+            autoFocus
+            autoComplete="off"
+            enterKeyHint="go"
+            placeholder="Type a word from an idea or tag"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </form>
+        {term && results.length === 0 && <p className="text-muted-foreground text-sm">No ideas match.</p>}
+        {results.length > 0 && (
+          <ul className="max-h-[50dvh] space-y-1 overflow-y-auto">
+            {results.map((i) => (
+              <li key={i.id}>
+                <button
+                  className="hover:bg-accent w-full rounded-md px-2 py-2 text-left text-sm"
+                  onClick={() => {
+                    setQ("");
+                    onPick(i.id);
+                  }}
+                >
+                  {i.text}
+                  {i.kind === "draft" && <span className="text-muted-foreground"> (draft)</span>}
+                  {i.kind === "tag" && <span className="text-muted-foreground"> (tag)</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
