@@ -27,7 +27,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import type { IdeaMapData, Suggestion } from "@/lib/types";
 import { strengthWord } from "@/lib/types";
 import type { GraphApi } from "./graph-view";
@@ -49,11 +53,14 @@ import {
   saveLocal,
 } from "./model";
 import { ImportDialog, ListDialog, ShareDialog } from "./dialogs";
+import { hasWebGL, ViewBoundary } from "./view-boundary";
 
 const GraphView = dynamic(() => import("./graph-view"), {
   ssr: false,
   loading: () => (
-    <div className="text-muted-foreground flex h-full items-center justify-center text-sm">Loading the map...</div>
+    <div className="text-muted-foreground flex h-full items-center justify-center text-sm">
+      Loading the map...
+    </div>
   ),
 });
 
@@ -65,7 +72,10 @@ function useSize<T extends HTMLElement>() {
   useEffect(() => {
     if (!ref.current) return;
     const ro = new ResizeObserver(([e]) =>
-      setSize({ width: Math.floor(e.contentRect.width), height: Math.floor(e.contentRect.height) }),
+      setSize({
+        width: Math.floor(e.contentRect.width),
+        height: Math.floor(e.contentRect.height),
+      }),
     );
     ro.observe(ref.current);
     return () => ro.disconnect();
@@ -120,7 +130,13 @@ function IconButton({
   );
 }
 
-export function IdeaMapApp({ initial, readOnly = false }: { initial?: IdeaMapData; readOnly?: boolean }) {
+export function IdeaMapApp({
+  initial,
+  readOnly = false,
+}: {
+  initial?: IdeaMapData;
+  readOnly?: boolean;
+}) {
   const router = useRouter();
   const [map, setMap] = useState<IdeaMapData>(() => initial ?? emptyMap());
   const [loaded, setLoaded] = useState(readOnly);
@@ -131,7 +147,9 @@ export function IdeaMapApp({ initial, readOnly = false }: { initial?: IdeaMapDat
   const [text, setText] = useState("");
   const [steer, setSteer] = useState("");
   const [pickSecond, setPickSecond] = useState(false);
-  const [dialog, setDialog] = useState<null | "list" | "import" | "share">(null);
+  const [dialog, setDialog] = useState<null | "list" | "import" | "share">(
+    null,
+  );
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const graphApi = useRef<GraphApi | null>(null);
   const { ref: stageRef, width, height } = useSize<HTMLDivElement>();
@@ -151,10 +169,15 @@ export function IdeaMapApp({ initial, readOnly = false }: { initial?: IdeaMapDat
     return () => clearTimeout(t);
   }, [map, loaded, readOnly]);
 
-  const byId = useMemo(() => new Map(map.ideas.map((i) => [i.id, i])), [map.ideas]);
+  const byId = useMemo(
+    () => new Map(map.ideas.map((i) => [i.id, i])),
+    [map.ideas],
+  );
   const realIdeas = map.ideas.filter((i) => i.kind !== "draft");
   const drafts = map.ideas.filter((i) => i.kind === "draft");
-  const sel = selected.map((id) => byId.get(id)).filter((i): i is NonNullable<typeof i> => !!i);
+  const sel = selected
+    .map((id) => byId.get(id))
+    .filter((i): i is NonNullable<typeof i> => !!i);
 
   const addIdeas = useCallback(
     (texts: string[]) => {
@@ -166,7 +189,9 @@ export function IdeaMapApp({ initial, readOnly = false }: { initial?: IdeaMapDat
       setMap((m) => ({
         ...m,
         ideas: [...m.ideas, ...created],
-        links: parent ? [...m.links, ...created.map((c) => newLink(parent, c.id, 0.5))] : m.links,
+        links: parent
+          ? [...m.links, ...created.map((c) => newLink(parent, c.id, 0.5))]
+          : m.links,
       }));
       // Score new links with Jev in the background.
       if (parent && parentText) {
@@ -178,9 +203,13 @@ export function IdeaMapApp({ initial, readOnly = false }: { initial?: IdeaMapDat
               ...m,
               links: m.links.map((l) => {
                 const [s, t] = linkEnds(l);
-                const idx = created.findIndex((c) => c.id === t && s === parent);
+                const idx = created.findIndex(
+                  (c) => c.id === t && s === parent,
+                );
                 const v = idx >= 0 ? strengths[idx] : null;
-                return typeof v === "number" ? { ...l, source: s, target: t, strength: v } : l;
+                return typeof v === "number"
+                  ? { ...l, source: s, target: t, strength: v }
+                  : l;
               }),
             }));
           })
@@ -201,13 +230,18 @@ export function IdeaMapApp({ initial, readOnly = false }: { initial?: IdeaMapDat
       setSelected([a.id, b.id]);
       setBusy("collide");
       try {
-        const { suggestions } = await api<{ suggestions: Suggestion[] }>("/api/collide", {
-          a: a.text,
-          b: b.text,
-          steer: steer || undefined,
-        });
+        const { suggestions } = await api<{ suggestions: Suggestion[] }>(
+          "/api/collide",
+          {
+            a: a.text,
+            b: b.text,
+            steer: steer || undefined,
+          },
+        );
         setMap((m) => addSuggestions(m, [a.id, b.id], suggestions));
-        toast.success(`${suggestions.length} bridge ideas. Tap one to keep it.`);
+        toast.success(
+          `${suggestions.length} bridge ideas. Tap one to keep it.`,
+        );
       } catch (e) {
         toast.error(e instanceof Error ? e.message : "Collide failed.");
       } finally {
@@ -222,12 +256,17 @@ export function IdeaMapApp({ initial, readOnly = false }: { initial?: IdeaMapDat
     if (!one) return;
     setBusy("expand");
     try {
-      const context = [...neighbors(map, one.id)].map((id) => byId.get(id)?.text).filter(Boolean);
-      const { suggestions } = await api<{ suggestions: Suggestion[] }>("/api/expand", {
-        idea: one.text,
-        context,
-        steer: steer || undefined,
-      });
+      const context = [...neighbors(map, one.id)]
+        .map((id) => byId.get(id)?.text)
+        .filter(Boolean);
+      const { suggestions } = await api<{ suggestions: Suggestion[] }>(
+        "/api/expand",
+        {
+          idea: one.text,
+          context,
+          steer: steer || undefined,
+        },
+      );
       setMap((m) => addSuggestions(m, [one.id], suggestions));
       toast.success(`${suggestions.length} branch ideas. Tap one to keep it.`);
     } catch (e) {
@@ -245,15 +284,20 @@ export function IdeaMapApp({ initial, readOnly = false }: { initial?: IdeaMapDat
     }
     setBusy("shuffle");
     try {
-      const r = await api<{ a: string; b: string; judged: boolean }>("/api/shuffle", {
-        ideas: pool.map((i) => ({ id: i.id, text: i.text })),
-      });
+      const r = await api<{ a: string; b: string; judged: boolean }>(
+        "/api/shuffle",
+        {
+          ideas: pool.map((i) => ({ id: i.id, text: i.text })),
+        },
+      );
       setSelected([r.a, r.b]);
       graphApi.current?.centerOn([r.a, r.b]);
       const a = byId.get(r.a)?.text;
       const b = byId.get(r.b)?.text;
       toast(`What links "${a}" and "${b}"?`, {
-        description: r.judged ? "Jev picked a far-apart pair that still has a link." : "A random pair.",
+        description: r.judged
+          ? "Jev picked a far-apart pair that still has a link."
+          : "A random pair.",
         action: { label: "Collide", onClick: () => collide(r.a, r.b) },
         duration: 10000,
       });
@@ -283,7 +327,9 @@ export function IdeaMapApp({ initial, readOnly = false }: { initial?: IdeaMapDat
         return;
       }
       if (additive) {
-        setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id].slice(-2)));
+        setSelected((s) =>
+          s.includes(id) ? s.filter((x) => x !== id) : [...s, id].slice(-2),
+        );
       } else {
         setSelected((s) => (s.length === 1 && s[0] === id ? [] : [id]));
       }
@@ -319,10 +365,20 @@ export function IdeaMapApp({ initial, readOnly = false }: { initial?: IdeaMapDat
 
   const remix = useCallback(() => {
     const current = loadLocal();
-    if (current.ideas.length > 0 && !window.confirm("Remixing replaces the map saved in this browser. Continue?")) {
+    if (
+      current.ideas.length > 0 &&
+      !window.confirm(
+        "Remixing replaces the map saved in this browser. Continue?",
+      )
+    ) {
       return;
     }
-    saveLocal(cleanMap({ ...map, ideas: map.ideas.map((i) => ({ ...i, fx: undefined, fy: undefined })) }));
+    saveLocal(
+      cleanMap({
+        ...map,
+        ideas: map.ideas.map((i) => ({ ...i, fx: undefined, fy: undefined })),
+      }),
+    );
     router.push("/");
   }, [map, router]);
 
@@ -330,7 +386,11 @@ export function IdeaMapApp({ initial, readOnly = false }: { initial?: IdeaMapDat
     const t = e.clipboardData.getData("text");
     if (t.includes("\n")) {
       e.preventDefault();
-      const lines = t.split(/\r?\n/).map(lineToIdea).filter(Boolean).slice(0, 100);
+      const lines = t
+        .split(/\r?\n/)
+        .map(lineToIdea)
+        .filter(Boolean)
+        .slice(0, 100);
       addIdeas(lines);
       toast.success(`Added ${lines.length} ideas.`);
     }
@@ -371,17 +431,47 @@ export function IdeaMapApp({ initial, readOnly = false }: { initial?: IdeaMapDat
         </div>
         <div className="ml-auto flex items-center gap-1">
           {!readOnly && (
-            <IconButton label="Shuffle: pick a surprising pair" onClick={shuffle} disabled={busy !== null}>
-              {busy === "shuffle" ? <Loader2 className="animate-spin" /> : <Shuffle />}
+            <IconButton
+              label="Shuffle: pick a surprising pair"
+              onClick={shuffle}
+              disabled={busy !== null}
+            >
+              {busy === "shuffle" ? (
+                <Loader2 className="animate-spin" />
+              ) : (
+                <Shuffle />
+              )}
             </IconButton>
           )}
-          <IconButton label="Focus mode: show the selected idea and its neighbors" onClick={() => setFocus((f) => !f)} pressed={focus}>
+          <IconButton
+            label="Focus mode: show the selected idea and its neighbors"
+            onClick={() => setFocus((f) => !f)}
+            pressed={focus}
+          >
             <Crosshair />
           </IconButton>
-          <IconButton label={mode === "2d" ? "Switch to 3D galaxy view" : "Switch to 2D view"} onClick={() => setMode((m) => (m === "2d" ? "3d" : "2d"))} pressed={mode === "3d"}>
+          <IconButton
+            label={
+              mode === "2d" ? "Switch to 3D galaxy view" : "Switch to 2D view"
+            }
+            onClick={() => {
+              if (mode === "2d" && !hasWebGL()) {
+                toast.error(
+                  "The 3D view needs WebGL, which this browser has switched off.",
+                );
+                return;
+              }
+              setMode((m) => (m === "2d" ? "3d" : "2d"));
+            }}
+            pressed={mode === "3d"}
+          >
             {mode === "2d" ? <Box /> : <Square />}
           </IconButton>
-          <IconButton label="Fit the map to the screen" onClick={() => graphApi.current?.fit()} disabled={mode === "3d"}>
+          <IconButton
+            label="Fit the map to the screen"
+            onClick={() => graphApi.current?.fit()}
+            disabled={mode === "3d"}
+          >
             <Maximize />
           </IconButton>
           <IconButton label="List view" onClick={() => setDialog("list")}>
@@ -389,19 +479,38 @@ export function IdeaMapApp({ initial, readOnly = false }: { initial?: IdeaMapDat
           </IconButton>
           {!readOnly && (
             <>
-              <IconButton label="Import from mymind" onClick={() => setDialog("import")}>
+              <IconButton
+                label="Import from mymind"
+                onClick={() => setDialog("import")}
+              >
                 <Download />
               </IconButton>
-              <IconButton label="Export an image" onClick={exportImage} disabled={mode === "3d"}>
+              <IconButton
+                label="Export an image"
+                onClick={exportImage}
+                disabled={mode === "3d"}
+              >
                 <ImageDown />
               </IconButton>
-              <IconButton label="Share a link others can remix" onClick={share} disabled={busy !== null || realIdeas.length === 0}>
-                {busy === "share" ? <Loader2 className="animate-spin" /> : <Share2 />}
+              <IconButton
+                label="Share a link others can remix"
+                onClick={share}
+                disabled={busy !== null || realIdeas.length === 0}
+              >
+                {busy === "share" ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <Share2 />
+                )}
               </IconButton>
               <IconButton
                 label="Clear the map"
                 onClick={() => {
-                  if (window.confirm("Clear every idea on this map? This can't be undone.")) {
+                  if (
+                    window.confirm(
+                      "Clear every idea on this map? This can't be undone.",
+                    )
+                  ) {
                     setMap(emptyMap());
                     setSelected([]);
                   }
@@ -420,39 +529,73 @@ export function IdeaMapApp({ initial, readOnly = false }: { initial?: IdeaMapDat
         </div>
       </header>
 
-      <main ref={stageRef} className="relative min-h-0 flex-1" aria-label="Idea map canvas">
+      <main
+        ref={stageRef}
+        className="relative min-h-0 flex-1"
+        aria-label="Idea map canvas"
+      >
         {loaded && !empty && (
-          <GraphView
-            map={map}
-            mode={mode}
-            selected={selected}
-            focus={focus}
-            dark={dark}
-            width={width}
-            height={height}
-            onNodeClick={onNodeClick}
-            onBackgroundClick={() => {
-              setSelected([]);
-              setPickSecond(false);
+          <ViewBoundary
+            key={mode}
+            onError={(err) => {
+              console.error("Graph view failed:", err);
+              if (mode === "3d") {
+                toast.error(
+                  "The 3D view couldn't start here, so you're back in 2D.",
+                );
+                setMode("2d");
+              } else {
+                toast.error(
+                  "The map view hit a problem. Reload the page to try again.",
+                );
+              }
             }}
-            onDropOnto={(a, b) => void collide(a, b)}
-            onPin={(id, x, y) =>
-              setMap((m) => ({ ...m, ideas: m.ideas.map((i) => (i.id === id ? { ...i, fx: x, fy: y } : i)) }))
-            }
-            onReady={(apiObj) => (graphApi.current = apiObj)}
-          />
+          >
+            <GraphView
+              map={map}
+              mode={mode}
+              selected={selected}
+              focus={focus}
+              dark={dark}
+              width={width}
+              height={height}
+              onNodeClick={onNodeClick}
+              onBackgroundClick={() => {
+                setSelected([]);
+                setPickSecond(false);
+              }}
+              onDropOnto={(a, b) => void collide(a, b)}
+              onPin={(id, x, y) =>
+                setMap((m) => ({
+                  ...m,
+                  ideas: m.ideas.map((i) =>
+                    i.id === id ? { ...i, fx: x, fy: y } : i,
+                  ),
+                }))
+              }
+              onReady={(apiObj) => (graphApi.current = apiObj)}
+            />
+          </ViewBoundary>
         )}
 
         {empty && (
           <div className="absolute inset-0 flex items-center justify-center p-6">
             <div className="max-w-md space-y-4 text-center">
-              <h2 className="text-2xl font-semibold text-balance">Throw in two ideas. Get a new one.</h2>
+              <h2 className="text-2xl font-semibold text-balance">
+                Throw in two ideas. Get a new one.
+              </h2>
               <p className="text-muted-foreground text-sm">
-                Type an idea below, paste a list, or start from a pair. Then drag one idea onto another to collide them.
+                Type an idea below, paste a list, or start from a pair. Then
+                drag one idea onto another to collide them.
               </p>
               <div className="flex flex-wrap justify-center gap-2">
                 {SEEDS.map(([a, b]) => (
-                  <Button key={a} variant="outline" size="sm" onClick={() => addIdeas([a, b])}>
+                  <Button
+                    key={a}
+                    variant="outline"
+                    size="sm"
+                    onClick={() => addIdeas([a, b])}
+                  >
                     {a} + {b}
                   </Button>
                 ))}
@@ -474,9 +617,17 @@ export function IdeaMapApp({ initial, readOnly = false }: { initial?: IdeaMapDat
                     {i.text}
                   </p>
                 ))}
-                {sel.length === 1 && sel[0].why && <p className="text-muted-foreground text-xs">{sel[0].why}</p>}
+                {sel.length === 1 && sel[0].why && (
+                  <p className="text-muted-foreground text-xs">{sel[0].why}</p>
+                )}
               </div>
-              <Button variant="ghost" size="icon" aria-label="Clear selection" className="size-7" onClick={() => setSelected([])}>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Clear selection"
+                className="size-7"
+                onClick={() => setSelected([])}
+              >
                 <X />
               </Button>
             </div>
@@ -484,14 +635,20 @@ export function IdeaMapApp({ initial, readOnly = false }: { initial?: IdeaMapDat
             {sel.length === 1 && selLinks.length > 0 && (
               <ul className="space-y-1">
                 {selLinks.map(({ other, strength }) => (
-                  <li key={other.id} className="flex items-center justify-between gap-2 text-xs">
+                  <li
+                    key={other.id}
+                    className="flex items-center justify-between gap-2 text-xs"
+                  >
                     <button
                       className="hover:text-foreground text-muted-foreground truncate text-left"
                       onClick={() => setSelected([other.id])}
                     >
                       {other.text}
                     </button>
-                    <span title={`${Math.round(strength * 100)}%`} className="text-muted-foreground shrink-0">
+                    <span
+                      title={`${Math.round(strength * 100)}%`}
+                      className="text-muted-foreground shrink-0"
+                    >
                       {strengthWord(strength)}
                     </span>
                   </li>
@@ -502,14 +659,28 @@ export function IdeaMapApp({ initial, readOnly = false }: { initial?: IdeaMapDat
             {!readOnly && (
               <div className="flex flex-wrap gap-2">
                 {sel.length === 2 && (
-                  <Button size="sm" onClick={() => collide(sel[0].id, sel[1].id)} disabled={busy !== null}>
-                    {busy === "collide" ? <Loader2 className="animate-spin" /> : <Combine />} Collide
+                  <Button
+                    size="sm"
+                    onClick={() => collide(sel[0].id, sel[1].id)}
+                    disabled={busy !== null}
+                  >
+                    {busy === "collide" ? (
+                      <Loader2 className="animate-spin" />
+                    ) : (
+                      <Combine />
+                    )}{" "}
+                    Collide
                   </Button>
                 )}
                 {sel.length === 1 && sel[0].kind !== "draft" && (
                   <>
                     <Button size="sm" onClick={expand} disabled={busy !== null}>
-                      {busy === "expand" ? <Loader2 className="animate-spin" /> : <GitBranch />} Expand
+                      {busy === "expand" ? (
+                        <Loader2 className="animate-spin" />
+                      ) : (
+                        <GitBranch />
+                      )}{" "}
+                      Expand
                     </Button>
                     <Button
                       size="sm"
@@ -517,7 +688,8 @@ export function IdeaMapApp({ initial, readOnly = false }: { initial?: IdeaMapDat
                       onClick={() => setPickSecond((p) => !p)}
                       disabled={busy !== null}
                     >
-                      <Combine /> {pickSecond ? "Tap a second idea" : "Collide with..."}
+                      <Combine />{" "}
+                      {pickSecond ? "Tap a second idea" : "Collide with..."}
                     </Button>
                   </>
                 )}
@@ -541,22 +713,33 @@ export function IdeaMapApp({ initial, readOnly = false }: { initial?: IdeaMapDat
           <div className="bg-card/95 absolute top-3 left-3 flex items-center gap-2 rounded-lg border px-3 py-2 text-sm shadow-sm">
             <Wand2 className="size-4" aria-hidden />
             <span>{drafts.length} draft ideas. Tap one to keep it.</span>
-            <Button size="sm" variant="ghost" onClick={() => setMap((m) => clearDrafts(m))}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setMap((m) => clearDrafts(m))}
+            >
               Clear drafts
             </Button>
           </div>
         )}
 
         {busy === "collide" || busy === "expand" ? (
-          <div className="bg-card/95 absolute bottom-24 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border px-4 py-2 text-sm shadow-sm" role="status">
-            <Loader2 className="size-4 animate-spin" /> {busy === "collide" ? "Colliding ideas..." : "Growing branches..."}
+          <div
+            className="bg-card/95 absolute bottom-24 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border px-4 py-2 text-sm shadow-sm"
+            role="status"
+          >
+            <Loader2 className="size-4 animate-spin" />{" "}
+            {busy === "collide" ? "Colliding ideas..." : "Growing branches..."}
           </div>
         ) : null}
       </main>
 
       {!readOnly && (
         <footer className="border-t p-3">
-          <form onSubmit={submit} className="mx-auto flex max-w-3xl flex-col gap-2 sm:flex-row">
+          <form
+            onSubmit={submit}
+            className="mx-auto flex max-w-3xl flex-col gap-2 sm:flex-row"
+          >
             <label htmlFor="idea-input" className="sr-only">
               New idea
             </label>
@@ -566,7 +749,9 @@ export function IdeaMapApp({ initial, readOnly = false }: { initial?: IdeaMapDat
               onChange={(e) => setText(e.target.value)}
               onPaste={onPaste}
               placeholder={
-                sel.length === 1 ? `Add an idea linked to "${sel[0].text.slice(0, 24)}"` : "Type an idea, or paste a list"
+                sel.length === 1
+                  ? `Add an idea linked to "${sel[0].text.slice(0, 24)}"`
+                  : "Type an idea, or paste a list"
               }
               autoComplete="off"
               maxLength={120}
@@ -587,8 +772,8 @@ export function IdeaMapApp({ initial, readOnly = false }: { initial?: IdeaMapDat
             </Button>
           </form>
           <p className="text-muted-foreground mx-auto mt-2 max-w-3xl text-xs">
-            Drag one idea onto another to collide them. Shift-click to pick two. Line thickness shows how strongly ideas
-            link.
+            Drag one idea onto another to collide them. Shift-click to pick two.
+            Line thickness shows how strongly ideas link.
           </p>
         </footer>
       )}
@@ -608,7 +793,11 @@ export function IdeaMapApp({ initial, readOnly = false }: { initial?: IdeaMapDat
           open={dialog === "import"}
           onOpenChange={(o) => setDialog(o ? "import" : null)}
           onImported={(next) => {
-            setMap((m) => ({ ...m, ideas: [...m.ideas, ...next.ideas], links: [...m.links, ...next.links] }));
+            setMap((m) => ({
+              ...m,
+              ideas: [...m.ideas, ...next.ideas],
+              links: [...m.links, ...next.links],
+            }));
           }}
           onStrengths={(updates) => {
             setMap((m) => ({
@@ -623,7 +812,11 @@ export function IdeaMapApp({ initial, readOnly = false }: { initial?: IdeaMapDat
           }}
         />
       )}
-      <ShareDialog open={dialog === "share"} onOpenChange={(o) => setDialog(o ? "share" : null)} url={shareUrl} />
+      <ShareDialog
+        open={dialog === "share"}
+        onOpenChange={(o) => setDialog(o ? "share" : null)}
+        url={shareUrl}
+      />
     </div>
   );
 }
